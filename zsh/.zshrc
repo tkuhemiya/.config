@@ -168,7 +168,7 @@ export PROMPT='%(?:%F{green}➜ %f:%F{red}➜ %f) %F{cyan}%c%f ${K8S_PROMPT_INFO
 
 export FZF_CTRL_T_OPTS="
   --walker-skip .git,node_modules,target,venv,__pycache__
-  --preview '[[ -d {} ]] && { ls -p --color=always {} } || { [[ {} == *.png || {} == *.jpg || {} == *.jpeg ]] && { chafa --clear -f symbols --symbols all --view-size=50x {} } || bat -n --theme=Nord --color=always --line-range=:40 {} }'
+  --preview '[[ -d {} ]] && { ls -p --color=always {} } || { [[ {} == *.png || {} == *.jpg || {} == *.jpeg ]] && { chafa --clear -f symbols --symbols all --view-size=50x {} } || bat -n --theme=ansi --color=always --line-range=:40 {} }'
   --preview-window=right:40%
 "
 

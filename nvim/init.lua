@@ -20,12 +20,9 @@ vim.pack.add({
 	{ src = "https://github.com/nvim-treesitter/nvim-treesitter-textobjects" },
 })
 
-require("rose-pine").setup({
-  styles = {
-		transparency = true,
-	}
-})
-vim.cmd.colorscheme "rose-pine"
+-- The built-in default scheme uses only ANSI colors when termguicolors is off,
+-- so it follows the Rex theme (and its light/dark variant).
+vim.cmd.colorscheme "default"
 
 require("plugins")
 require("keymaps")

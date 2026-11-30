@@ -9,7 +9,7 @@ k9s:
   noExitOnCtrlC: false
   portForwardAddress: localhost
   ui:
-    skin: rose-pine-transparent
+    skin: ansi
     enableMouse: false
     headless: false
     logoless: true
