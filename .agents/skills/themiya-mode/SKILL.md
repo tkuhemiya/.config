@@ -1,6 +1,7 @@
 ---
 name: themiya-mode
-description: Themiya's working style for simple code with local reasoning, types that model the domain, verified work, and plain prose. Use for any coding, refactoring, debugging, or writing task, and for /themiya-mode.
+description: Use for any coding, refactoring, debugging, or writing task.
+disable-model-invocation: true
 ---
 
 # Themiya mode
@@ -12,7 +13,7 @@ Before acting in a situation below, read its file. Files without a path prefix s
 | Situation | Read |
 |---|---|
 | Any prose a person reads, your reply included | `writing.md` |
-| Writing or changing code | `code.md`, plus `lang/<language>.md` when it exists |
+| Writing or changing code | `code.md`, `nit-picks.md`, plus `lang/<language>.md` when it exists |
 | New data shapes, stateful logic, or signatures | `types.md` |
 | Code that can fail, or handles a failure | `errors.md` |
 | Cleanup, simplification, or before handing back a diff | `refactor.md` |

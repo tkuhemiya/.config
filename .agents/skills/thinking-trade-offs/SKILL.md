@@ -1,7 +1,7 @@
 ---
 name: thinking-trade-offs
-description: How to think when planning or designing something.
-disable-model-invocation: true
+description: Use when planning or designing something.
+disable-model-invocation: false
 ---
 
 Keep these in mind while you plan/design:

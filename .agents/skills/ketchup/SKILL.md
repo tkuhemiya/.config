@@ -1,6 +1,7 @@
 ---
 name: ketchup
-description: Catch the user up on what happened since their last message, in plain words, and list every decision waiting on them with enough to decide from the reply alone. Use for /ketchup, "catch me up", "what happened", or when handing back unattended work.
+description: Use when the user asks "catch me up" or "what happened", or when handing back unattended work.
+disable-model-invocation: true
 ---
 
 # Ketchup

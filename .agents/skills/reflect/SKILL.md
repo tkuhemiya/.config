@@ -1,6 +1,6 @@
 ---
 name: reflect
-description: Review the current chat for lessons worth keeping, and turn each one into a concrete edit to a skill or instruction file. Use when the user says "reflect" or /reflect.
+description: Use when the user asks to reflect on the chat or save lessons from it.
 disable-model-invocation: true
 ---
 
