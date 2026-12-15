@@ -1,6 +1,6 @@
 ---
 name: typst-diagram
-description: Use when asked to "diagram this in typst", draw an architecture, codebase map, boundary, state, sequence, blast radius, or comparison diagram, or edit a .typ diagram.
+description: Use when asked to "diagram this in typst", draw an architecture, codebase map, boundary, state, sequence, timeline, blast radius, invalidation, or comparison diagram, or edit a .typ diagram.
 disable-model-invocation: true
 ---
 
@@ -10,7 +10,8 @@ The style comes from a hand-drawn architecture document: each part of the system
 
 The skill ships:
 
-- `lib/diagram.typ`: the helpers (theme, `card`, `code-card`, `region`, `boundary-line`, `arrow`, `to-port`, `edge-lbl`, `step-lbl`, `seq`, `compare`, `callout`, `chevrons`). Read its comments for every signature.
+- `lib/diagram.typ`: the helpers (theme, `card`, `code-card`, `region`, `boundary-line`, `arrow`, `to-port`, `edge-lbl`, `step-lbl`, `seq`, `timeline`, `compare`, `callout`, `chevrons`). Read its comments for every signature.
+- `fonts/`: bundled variable fonts (`AlloVariable.ttf` for UI/titles with `opsz`/`ROND` axes, `PaperMono[wght].ttf` for code with bold ligatures and symbols). Pass `--font-path <skill>/fonts` when compiling if they are not installed in the system font folder.
 - `scripts/icons.sh`: fetches icons into an `icons/` folder.
 - `examples/`: standalone examples for every diagram kind. Read only the example matching the diagram you are about to draw.
 
@@ -20,11 +21,12 @@ Draw only the diagram kind that answers the user's question. Do not tack on unre
 
 | Question | Diagram kind | Example to read |
 |---|---|---|
-| Services, networks, ports, deployment topology | Architecture | `examples/example.typ` |
+| Services, networks, ports, trust boundaries, sharded workers | Architecture | `examples/example.typ` or `examples/architecture-boundaries.typ` |
 | Modules, functions, parse/auth/I/O boundaries, errors | Codebase map | `examples/codebase-map.typ` |
 | Lifecycle with states, conditions, side effects, illegal transitions | State diagram | `examples/state.typ` |
-| Step-by-step calls across actors (success, retry, error, crash) | Sequence diagram | `examples/sequence.typ` |
-| What a code change breaks across 1 to N hops | Blast radius | `examples/blast-radius.typ` |
+| Step-by-step calls across actors (success, retry, streaming, loops, parallel tools, timing, error, crash) | Sequence diagram | `examples/sequence.typ` or `examples/sequence-agent.typ` |
+| Concurrency, fiber races, interruption, streaming TTFT, latency waterfalls | Timeline | `examples/timeline.typ` |
+| What a code change breaks or what a write invalidates across 1 to N hops | Blast radius / invalidation | `examples/blast-radius.typ` or `examples/invalidation.typ` |
 | Comparing options (A vs B) or failure-driven steps (v1 -> v2 -> v3) | `compare(...)` wrapping any diagram above | `examples/compare.typ` |
 
 ## Set up
@@ -89,17 +91,19 @@ Write every diagram so a teammate with no context on our skills or codebase conv
 - **Ports.** When a call enters a listening port, use `to-port(..., t: ":8443")` with the last point on the card edge; the badge sits on the edge and the arrow stops at it.
 - **Joins and crossings.** Lines that merge or split get a `junction` dot, never an arrowhead in the middle. If a line must cross another, draw it last with `bridged(..., bg: ...)` matching the background under the crossing, or reroute.
 - **Labels.** `lbl` background (`bg`) must match what is under it: `tint(c)` inside a region, `paper` on bare page, `white` inside a card. For a label beside a vertical line use `at: "west"` and x + 0.12 to 0.15.
-- **Line kinds.** Solid for direct calls; `dash: "dashed"` for responses, error returns, implicit/file couplings, or async paths; `dash: "dotted"` with `w: 1.15pt` to `1.4pt` for telemetry or external trigger links.
-- **Optional and repeated components.** `card(..., opt: true)` dashes the border and adds an OPTIONAL tag. `card(..., tag: ("safe", emerald))` adds any custom aligned pill. Use `stack-shadow` before `card` for "many of these".
-- **Draw order.** Regions, then boundary lines, then cards, then arrows and labels, then `bridged` lines last.
+- **Line kinds.** Solid for direct calls; `dash: "dashed"` for responses, error returns, implicit/file couplings, or async paths; `dash: "dotted"` with `w: 1.15pt` to `1.4pt` for telemetry or external trigger links; `stream: true` for continuous streams or reactive push (draws a double-chevron tip).
+- **Optional, sharded, and repeated components.** `card(..., opt: true)` dashes the border and adds an OPTIONAL tag. `card(..., tag: ("safe", emerald))` adds any custom aligned pill. Use `stack-shadow` before `card` for "many of these", paired with pills like `SHARDED BY sessionId` or `1..N workers` for sharded actors and auto-scaled workers.
+- **Draw order.** Regions, then radiant `boundary-line` dividers, then cards, then arrows and labels, then `bridged` lines last.
 
 ## Diagram-specific patterns
 
+- **Architecture (`examples/example.typ`, `examples/architecture-boundaries.typ`).** Use radiant `boundary-line` dividers across trust, network, or credential boundaries (`LOCAL MACHINE | PUBLIC EDGE | CREDENTIALS`). Use `stack-shadow` plus a sharded/worker pill for dynamic actor pools, and `stream: true` for pushed SSE or live feeds.
 - **Codebase map (`examples/codebase-map.typ`).** Separate raw inputs, parsers, pure core (zero direct external I/O), and I/O adapters + external systems with `boundary-line`. List module functions in `code-card`. Put module-local errors in `code-card(..., errors: "...")` and errors returned by multiple modules in a bottom `SHARED ERRORS` region routed to the edge handler. Show crash paths with the exact trigger (`if cues empty, throws AssertionError`).
 - **State diagram (`examples/state.typ`).** Use `code-card` per state so each box carries only the fields valid in that state. Omit tags on normal states; tag entry with `START` plus `state-start` and end states with `tag: ("final, no exit", c)` plus `final: true`. Label transitions with `step-lbl(p, on: ..., when: ..., calls: ..., returns: ...)`. Use `forbidden-x` for impossible transitions. When transitions depend on external webhooks or APIs, add a top `External triggers and services` strip connected down with dotted arrows.
-- **Sequence diagram (`examples/sequence.typ`).** Use `seq(actors, msgs, groups: (), w: ...)` inside a `panel`. Always include the success path alongside retries, expected failures (`err: true`), and bug crashes (`die: true`). Use plain-English `groups` titles (`Success path: ...`, `Failure path: ...`, `Retry up to 3x (...)`) and inline `tag:` pills on steps where a layer translates, passes through, logs, or responds.
-- **Blast radius (`examples/blast-radius.typ`).** Lay out causal hop columns left to right: `1. The change`, `2. Direct (1 hop)`, `3. Indirect (2 hops)`, `4. Downstream (3 hops)` (add columns and widen the page for deeper chains). Keep following each branch until it is safe/absorbed or reaches a concrete failure. End with two `callout` strips: why safe callers are safe, and what to fix before merging.
-- **Comparisons and evolutions (`examples/compare.typ`).** Use one composable `compare(items, flow: false | true)` helper. Any canvas (architecture, codebase map, state, sequence, blast radius) goes in `body`, with optional `tag` and `footer`. Set `flow: false` for side-by-side options (Option A vs Option B) and `flow: true` for failure-driven progressions (1. Naive -> 2. Fix -> 3. Final).
+- **Sequence diagram (`examples/sequence.typ`, `examples/sequence-agent.typ`).** Use `seq(actors, msgs, groups: (), w: ...)` inside a `panel`. Always include the success path alongside retries, expected failures (`err: true`), and bug crashes (`die: true`). Use plain-English `groups` titles (`Success path: ...`, `Agent loop: ...`), nested `groups` with `inset: 0.28` for parallel blocks inside a loop, `stream: true` for SSE/streaming arrows, optional right-margin `time:` chips (`+180ms TTFT`), and inline `tag:` pills on key steps.
+- **Timeline (`examples/timeline.typ`).** Use `timeline(lanes, max-t, ticks: (...), minor-step: ..., links: (...), markers: (...))` inside a `panel` for concurrent fibers, races, interruption/finalizers, streaming TTFT, and latency waterfalls. Keep bars sharp (`radius: 0`, no left accent bars, no overhanging endcaps) and lock every causal connector to exact `t` in the gaps between bars with no connector dots. Use `kind: "stream"` for full hatched streaming bars, `kind: "wait"` for dashed waiting bars, `interrupted: true` for flush crimson cuts, and `dur:` for inline durations.
+- **Blast radius and reactive invalidation (`examples/blast-radius.typ`, `examples/invalidation.typ`).** Lay out causal hop columns left to right: `1. The change`, `2. Direct (1 hop)`, `3. Indirect (2 hops)`, `4. Downstream (3 hops)` (add columns and widen the page for deeper chains). Keep following each branch until it is safe/absorbed or reaches a concrete failure. For reactive invalidation (live DB queries, UI memoization), reuse the same hop layout with `CACHED`, `INVALIDATED`, `RE-RUNS`, and `BAILS OUT` pills plus `stream: true` push edges. End with two `callout` strips: why safe/cached paths hold, and what to fix before shipping.
+- **Comparisons and evolutions (`examples/compare.typ`).** Use one composable `compare(items, flow: false | true)` helper. Any canvas (architecture, codebase map, state, sequence, timeline, blast radius) goes in `body`, with optional `tag` and `footer`. Set `flow: false` for side-by-side options (Option A vs Option B) and `flow: true` for failure-driven progressions (1. Naive -> 2. Fix -> 3. Final).
 - **Pipeline / stages.** `chevrons(x0, x1, y, ((colour, icon, title), ...))`, with `bracket(x1, x2, y, t, c)` above. Only use when the user asks for a pipeline.
 
 ## Check the render
@@ -107,7 +111,7 @@ Write every diagram so a teammate with no context on our skills or codebase conv
 Never hand back a diagram you have not looked at.
 
 ```
-typst compile my-diagram.typ /tmp/out-{p}.png --ppi 130
+typst compile --font-path <skill>/fonts my-diagram.typ /tmp/out-{p}.png --ppi 130
 ```
 
 Read every PNG and check:
@@ -121,7 +125,7 @@ Read every PNG and check:
 
 To fix positions, add `debug-grid((x1, y1), (x2, y2))` as the last call in the canvas, render, read coordinates off the PNG, and delete it before finishing. For dense text, render at `--ppi 200` and read again.
 
-The `unknown font family` warnings for Inter and DejaVu Sans are harmless; Helvetica Neue is used as fallback.
+Pass `texture: false` to `setup(...)` if you ever want a flat paper fill instead of the default subtle paper grain.
 
 ## Pitfalls
 
