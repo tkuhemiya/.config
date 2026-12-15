@@ -1,23 +1,37 @@
 ---
 name: typst-diagram
-description: Draw polished architecture diagrams in Typst with CeTZ, in a fixed visual style (tinted zones, icon cards, port badges, right-angle arrows, sequence diagrams, pipeline chevrons) that compiles to PDF/PNG. Use for "diagram this in typst", architecture or system overviews, request-path or sequence diagrams, or any .typ diagram request.
+description: Use when asked to "diagram this in typst", draw an architecture, codebase map, boundary, state, sequence, blast radius, or comparison diagram, or edit a .typ diagram.
+disable-model-invocation: true
 ---
 
 # Typst diagrams
 
-The style comes from a hand-drawn architecture document: each part of the system gets one colour, components are white cards with an icon, zones are tinted regions, arrows run at right angles and carry small labels, and port numbers sit as black badges where an arrow enters a card. Everything is placed by hand in cm coordinates. There is no auto-layout, so the work is in planning coordinates and then checking the render.
+The style comes from a hand-drawn architecture document: each part of the system gets one colour, components are white cards with an icon, zones are tinted regions, arrows run at right angles and carry clear labels, and port numbers sit as black badges where an arrow enters a card. Everything is placed by hand in cm coordinates. There is no auto-layout, so the work is in planning coordinates and checking the render.
 
 The skill ships:
 
-- `lib/diagram.typ`: the helpers (theme, `card`, `region`, `arrow`, `to-port`, `seq`, …). Read its comments for every signature.
+- `lib/diagram.typ`: the helpers (theme, `card`, `code-card`, `region`, `boundary-line`, `arrow`, `to-port`, `edge-lbl`, `step-lbl`, `seq`, `compare`, `callout`, `chevrons`). Read its comments for every signature.
 - `scripts/icons.sh`: fetches icons into an `icons/` folder.
-- `examples/example.typ`: a two-page diagram using every helper. Read it before writing a new diagram; copy its patterns.
+- `examples/`: standalone examples for every diagram kind. Read only the example matching the diagram you are about to draw.
+
+## Pick one diagram kind
+
+Draw only the diagram kind that answers the user's question. Do not tack on unrequested chevron pipelines, sequence diagrams, or extra pages.
+
+| Question | Diagram kind | Example to read |
+|---|---|---|
+| Services, networks, ports, deployment topology | Architecture | `examples/example.typ` |
+| Modules, functions, parse/auth/I/O boundaries, errors | Codebase map | `examples/codebase-map.typ` |
+| Lifecycle with states, conditions, side effects, illegal transitions | State diagram | `examples/state.typ` |
+| Step-by-step calls across actors (success, retry, error, crash) | Sequence diagram | `examples/sequence.typ` |
+| What a code change breaks across 1 to N hops | Blast radius | `examples/blast-radius.typ` |
+| Comparing options (A vs B) or failure-driven steps (v1 -> v2 -> v3) | `compare(...)` wrapping any diagram above | `examples/compare.typ` |
 
 ## Set up
 
 ```
 my-diagram/
-  architecture.typ    // #import "diagram.typ": *
+  diagram-name.typ    // #import "diagram.typ": *
   diagram.typ         // copied from lib/diagram.typ
   icons/*.svg
 ```
@@ -39,66 +53,81 @@ Start the document with:
 
 ```typst
 #import "diagram.typ": *
-#show: setup.with(title: "…", width: 43cm)   // height grows to fit
-#page-title[System overview]                // logo: "icons/x.svg" optional
+#show: setup.with(title: "...", width: 36cm)   // height grows to fit
+#page-title[System overview]                   // logo: "icons/x.svg" optional
 #align(center, canvas(length: 1cm, {
   import draw: *
-  …
+  ...
 }))
 ```
 
-Use `#pagebreak()` between pages: one idea per page (overview, resource model, request paths).
+Use `#pagebreak()` only when the user actually asks for multiple views.
 
 ## Plan before drawing
 
-1. List the zones (planes, clusters, networks, external parties) and give each one hue from the palette (`indigo teal amber purple sky pink lime`; `slate` for people and outside systems). Bind them to names that say what they mean: `#let cp = indigo // control plane`.
-2. List the components per zone, and the edges between them with protocol and port.
-3. Sketch a grid. Lay zones as columns or bands; put the request flow top to bottom. Pick round numbers for rows and columns and keep them in `let` bindings when they repeat (`let lane-y = (build: (-2.2, -3.5), …)`).
-4. Size: card height 0.9 for a title only, 1.4–1.75 with a note; gaps between cards 1.0–1.5 so labels fit on the arrows between them; region padding ~0.6; region title needs ~0.8 above the first card.
+1. Pick the one diagram kind from the table above and read its matching example in `examples/`.
+2. List every real zone, input, module, state, or external dependency involved. Give each zone one hue from the palette (`indigo teal amber purple sky pink lime`; `slate` for people and outside systems; `crimson` for failures, crashes, and breakage; `emerald` for safe, verified, success, and picked outcomes). Bind them to names that say what they mean: `#let cp = indigo // control plane`.
+3. Sketch a grid. Lay zones as columns or bands; put request flow top to bottom or causal flow left to right. Pick round numbers for rows and columns and keep repeating coordinates in `let` bindings.
+4. Size: card height 0.9 for a title only, 1.4 to 1.75 with a note; gaps between cards 1.0 to 1.6 so labels fit cleanly; region padding ~0.5 to 0.6; region title needs ~0.9 above the first card.
+
+## Clarity rules (zero context required)
+
+Write every diagram so a teammate with no context on our skills or codebase conventions understands it on sight.
+
+- **No legends.** Every box, colour, arrow, and tag must explain itself in place.
+- **No page subtitles.** Keep `#page-title[...]` clean. Put component descriptions inside card `note:` text instead.
+- **No middle-dot chains (`A · B · C`).** Write a plain short phrase with real grammar (`logs once, returns HTTP 402`, not `LOG ONCE · HTTP 402`).
+- **No mystery nouns on arrows.** Use `edge-lbl(p, "returns", code: "RunAuth", c: teal)` or a plain verb phrase (`reads same file`, `if cues empty, throws AssertionError`) so the relation to code is unmistakable.
+- **No orphan boxes.** Every box on the canvas must connect to the flow. Do not leave out real external dependencies (if the code calls OpenAI and Deepgram, show both).
+- **No UML shorthand or internal jargon.** In state diagrams, write `on`, `if`, `calls`, `adds` via `step-lbl` instead of `[guard] / action`, and mark end states `FINAL, NO EXIT` instead of `TERMINAL`. In blast radius diagrams, write `SAFE`, `BREAKS`, or `UNTESTED` and explain how you checked it in the card note, never `CLEARED STEP 4`.
+- **Syntax-highlighted code.** Put code, function signatures, types, and state fields inside `code-card` (which renders a tinted `code-well` with language highlighting).
 
 ## Drawing rules
 
-- **One colour per zone.** A zone's region, cards, internal arrows and labels all use its colour. An arrow takes the colour of the zone or party that starts the call.
-- **Right angles only.** Give `arrow` the corner points: `arrow((a), (x, ya), (x, yb), (b))`.
-- **Ports.** When a call enters a listening port, use `to-port(…, t: ":8443")` with the last point on the card edge; the badge sits on the edge and the arrow stops at it.
-- **Joins.** Lines that merge or split get a `junction` dot, never an arrowhead in the middle.
-- **Crossings.** If a line must cross another, draw it last with `bridged(…)` so it hops over. Better: reroute.
-- **Labels.** `lbl` text is short (2–5 words), lowercase except names. Its `bg` must match what is under it: `tint(c)` inside a region, `paper` on the bare page, `white` inside a card. Otherwise it shows as a white patch. For a label beside a vertical line use `at: "west"` and x + 0.12–0.15.
-- **Line kinds**: solid for calls; `dash: "dashed"` for responses, tunnels, optional or async paths; `dash: "dotted"` with `w: 1.4pt` for telemetry.
-- **Optional components**: `card(…, opt: true)` dashes the border and adds an OPTIONAL tag. "Many of these": `stack-shadow` before the card.
-- **Groups of resources**: a white `rect` with a bold title and a row of `ic-cap` icons.
-- **Draw order**: regions, then cards, then arrows and labels, then `bridged` lines last.
+- **One colour per zone.** A zone's region, cards, internal arrows, and labels use its colour. An arrow takes the colour of the caller or outcome (`crimson` for failure or breakage, `emerald` for success or safe).
+- **Right angles only.** Give `arrow` corner points: `arrow((a), (x, ya), (x, yb), (b))`.
+- **Ports.** When a call enters a listening port, use `to-port(..., t: ":8443")` with the last point on the card edge; the badge sits on the edge and the arrow stops at it.
+- **Joins and crossings.** Lines that merge or split get a `junction` dot, never an arrowhead in the middle. If a line must cross another, draw it last with `bridged(..., bg: ...)` matching the background under the crossing, or reroute.
+- **Labels.** `lbl` background (`bg`) must match what is under it: `tint(c)` inside a region, `paper` on bare page, `white` inside a card. For a label beside a vertical line use `at: "west"` and x + 0.12 to 0.15.
+- **Line kinds.** Solid for direct calls; `dash: "dashed"` for responses, error returns, implicit/file couplings, or async paths; `dash: "dotted"` with `w: 1.15pt` to `1.4pt` for telemetry or external trigger links.
+- **Optional and repeated components.** `card(..., opt: true)` dashes the border and adds an OPTIONAL tag. `card(..., tag: ("safe", emerald))` adds any custom aligned pill. Use `stack-shadow` before `card` for "many of these".
+- **Draw order.** Regions, then boundary lines, then cards, then arrows and labels, then `bridged` lines last.
 
-## Other diagram kinds
+## Diagram-specific patterns
 
-- **Sequence**: `seq(actors, msgs, w: …)` inside a `panel`. Messages auto-number; `resp: true` is a dashed return; a `note` spans lifelines `(a, b)`. Keep each label under ~40 characters, or widen `w`.
-- **Pipeline / stages**: `chevrons(x0, x1, y, ((colour, icon, title), …))`, with `bracket(x1, x2, y, t, c)` above to say who does each part.
-- **Matrix of lanes** (stages × kinds): compute column x's with `range(n).map(…)` and draw `card`s per cell, arrows between columns.
-- **Deployment variants side by side**: two `rect` frames in one canvas inside a `panel`.
+- **Codebase map (`examples/codebase-map.typ`).** Separate raw inputs, parsers, pure core (zero direct external I/O), and I/O adapters + external systems with `boundary-line`. List module functions in `code-card`. Put module-local errors in `code-card(..., errors: "...")` and errors returned by multiple modules in a bottom `SHARED ERRORS` region routed to the edge handler. Show crash paths with the exact trigger (`if cues empty, throws AssertionError`).
+- **State diagram (`examples/state.typ`).** Use `code-card` per state so each box carries only the fields valid in that state. Omit tags on normal states; tag entry with `START` plus `state-start` and end states with `tag: ("final, no exit", c)` plus `final: true`. Label transitions with `step-lbl(p, on: ..., when: ..., calls: ..., returns: ...)`. Use `forbidden-x` for impossible transitions. When transitions depend on external webhooks or APIs, add a top `External triggers and services` strip connected down with dotted arrows.
+- **Sequence diagram (`examples/sequence.typ`).** Use `seq(actors, msgs, groups: (), w: ...)` inside a `panel`. Always include the success path alongside retries, expected failures (`err: true`), and bug crashes (`die: true`). Use plain-English `groups` titles (`Success path: ...`, `Failure path: ...`, `Retry up to 3x (...)`) and inline `tag:` pills on steps where a layer translates, passes through, logs, or responds.
+- **Blast radius (`examples/blast-radius.typ`).** Lay out causal hop columns left to right: `1. The change`, `2. Direct (1 hop)`, `3. Indirect (2 hops)`, `4. Downstream (3 hops)` (add columns and widen the page for deeper chains). Keep following each branch until it is safe/absorbed or reaches a concrete failure. End with two `callout` strips: why safe callers are safe, and what to fix before merging.
+- **Comparisons and evolutions (`examples/compare.typ`).** Use one composable `compare(items, flow: false | true)` helper. Any canvas (architecture, codebase map, state, sequence, blast radius) goes in `body`, with optional `tag` and `footer`. Set `flow: false` for side-by-side options (Option A vs Option B) and `flow: true` for failure-driven progressions (1. Naive -> 2. Fix -> 3. Final).
+- **Pipeline / stages.** `chevrons(x0, x1, y, ((colour, icon, title), ...))`, with `bracket(x1, x2, y, t, c)` above. Only use when the user asks for a pipeline.
 
 ## Check the render
 
 Never hand back a diagram you have not looked at.
 
 ```
-typst compile architecture.typ /tmp/…/out-{p}.png --ppi 110
+typst compile my-diagram.typ /tmp/out-{p}.png --ppi 130
 ```
 
-Read each PNG and check:
+Read every PNG and check:
 
-- no text overflows a card or collides with a line, badge or another label
+- no text overflows a card or collides with a line, pill, badge, or another label
 - every arrowhead lands on an edge, not inside a card or short of it
 - every label background matches what is under it
-- spacing between cards and rows is even
+- pills sit vertically centered with their titles
+- no orphan boxes, no middle-dot chains, no legend needed to read it
 - no stray diagonal lines (a missing corner point)
 
-To fix positions, add `debug-grid((x1, y1), (x2, y2))` as the last call in the canvas: it overlays a labelled 1 cm grid so you can read coordinates off the PNG. Remove it before finishing. For detail, render at `--ppi 200` and read again.
+To fix positions, add `debug-grid((x1, y1), (x2, y2))` as the last call in the canvas, render, read coordinates off the PNG, and delete it before finishing. For dense text, render at `--ppi 200` and read again.
 
-The `unknown font family` warnings for Inter and DejaVu Sans are harmless; the fallback (Helvetica Neue) is used. Install Inter for the intended look.
+The `unknown font family` warnings for Inter and DejaVu Sans are harmless; Helvetica Neue is used as fallback.
 
 ## Pitfalls
 
-- A parameter named `h` shadows Typst's `h()` spacing function inside that function's body. Name it `height`.
-- `content` widths are lengths: multiply cm numbers by `1cm` (`box(width: w * 1cm, …)`).
-- `card` coordinates are corners `(x1, y1)` top-left and `(x2, y2)` bottom-right, with y negative going down.
-- The library pins `@preview/cetz:0.3.4`. If you change the version, check that `line(…, mark:)` and `content(…, anchor:)` still behave.
+- **Parameter `h` shadowing:** A parameter named `h` shadows Typst's `h()` horizontal spacing function inside that function's body. Name it `height` if the function uses `h(...)`.
+- **`grid(...)` shadowing inside CeTZ:** Calling `grid(...)` after `import draw: *` resolves to CeTZ's `draw.grid`, not Typst's `std.grid`. Define content helpers that use `grid(...)` outside `import draw: *`.
+- **Generics and comments in Typst markup:** `<Item>` or `//` inside `[...]` markup is parsed as a label or line comment. Pass code strings to `code-card` or `raw(...)` instead.
+- **`content` widths are lengths:** Multiply cm numbers by `1cm` (`box(width: w * 1cm, ...)`).
+- **`card` coordinates:** Top-left `(x1, y1)` and bottom-right `(x2, y2)`, with y negative going down.
+- **CeTZ version:** The library pins `@preview/cetz:0.3.4`. If you change the version, verify `line(..., mark:)` and `content(..., anchor:)` still behave.
